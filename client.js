@@ -1,11 +1,11 @@
 /**
  * Client half of the sidebar session-mode indicator.
  *
- * Each Session runs under the agent preset it started with, and that mode is
- * fixed once the Session opens. The row's trailing seat is where the shipped
- * Client draws a Session's resting metadata (relative time, status icons), so
- * this plugin adds exactly one more piece of that metadata: the Session's own
- * mode as a small pill. A colored dot inside the pill identifies the mode.
+ * A Session keeps the agent preset its turns began under. The row's trailing
+ * seat is where the shipped Client draws a Session's resting metadata
+ * (relative time, status icons), so this plugin adds exactly one more piece of
+ * that metadata: the Session's own mode as a small pill. A colored dot inside
+ * the pill identifies the mode.
  *
  * Modes are discovered, never hard-coded: the shipped presets keep their
  * localized names, and every other preset (a user- or plugin-authored mode)
@@ -28,12 +28,13 @@ window.__ModuleLoader__.load({
     /** Current stored shape version. Older shapes are migrated on read. */
     const SETTINGS_VERSION = 2;
 
-    /** Shipped modes, in display order. */
-    const MODE_ORDER = ['standard', 'ptc', 'cordis', 'minimal'];
+    /** Shipped modes, in the Agent presets section's display order. */
+    const MODE_ORDER = ['standard', 'chat', 'ptc', 'minimal', 'cordis'];
 
     /** Locale key naming one shipped mode. */
     const MODE_LABEL_KEYS = {
       standard: 'mode.standard',
+      chat: 'mode.chat',
       ptc: 'mode.ptc',
       cordis: 'mode.cordis',
       minimal: 'mode.minimal',
@@ -42,6 +43,7 @@ window.__ModuleLoader__.load({
     /** Default dot color per shipped mode; also the reset target. */
     const DEFAULT_COLORS = {
       standard: '#9aa4b2',
+      chat: '#f5b73d',
       ptc: '#4f8cff',
       cordis: '#b06bff',
       minimal: '#3ecf8e',
@@ -90,6 +92,8 @@ window.__ModuleLoader__.load({
     let dots = true;
     let overrides = {};
     let auto = {};
+    /** Whether reading stored preferences normalized a shape from an older release. */
+    let settingsNormalized = false;
 
     /** Presets the registry published, when the roster could be read. */
     let roster = [];
@@ -126,6 +130,7 @@ window.__ModuleLoader__.load({
      */
     function loadSettings() {
       const fallback = { dots: true, overrides: {}, auto: {} };
+      settingsNormalized = false;
       try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (typeof raw !== 'string' || raw === '') return fallback;
@@ -135,6 +140,16 @@ window.__ModuleLoader__.load({
         if (parsed.v === SETTINGS_VERSION) {
           value.overrides = readColors(parsed.overrides);
           value.auto = readColors(parsed.auto);
+          // Releases up to 0.1.1 did not know every shipped preset. In
+          // particular, Chat was discovered as custom and pinned in `auto`.
+          // Built-ins resolve from DEFAULT_COLORS, so drop only those stale
+          // automatic pins; an explicit user override for the same id stays.
+          for (const id of MODE_ORDER) {
+            if (Object.prototype.hasOwnProperty.call(value.auto, id)) {
+              delete value.auto[id];
+              settingsNormalized = true;
+            }
+          }
           return value;
         }
         // v1 stored a complete `colors` map; only non-default entries were
@@ -143,6 +158,7 @@ window.__ModuleLoader__.load({
         for (const [id, color] of Object.entries(legacy)) {
           if (DEFAULT_COLORS[id] !== color) value.overrides[id] = color;
         }
+        settingsNormalized = true;
         return value;
       } catch {
         return fallback;
@@ -153,6 +169,7 @@ window.__ModuleLoader__.load({
     dots = stored.dots;
     overrides = stored.overrides;
     auto = stored.auto;
+    if (settingsNormalized) persist();
 
     /** Write the current preference; storage may be unavailable or full. */
     function persist() {
@@ -169,14 +186,19 @@ window.__ModuleLoader__.load({
     /** Adopt another window's write without losing the current listeners. */
     function reloadSettings() {
       const next = loadSettings();
+      const normalized = settingsNormalized;
       const changed =
         next.dots !== dots ||
         JSON.stringify(next.overrides) !== JSON.stringify(overrides) ||
         JSON.stringify(next.auto) !== JSON.stringify(auto);
-      if (!changed) return;
+      if (!changed) {
+        if (normalized) persist();
+        return;
+      }
       dots = next.dots;
       overrides = next.overrides;
       auto = next.auto;
+      if (normalized) persist();
       pinAutoColors();
       publish();
     }
@@ -301,27 +323,40 @@ window.__ModuleLoader__.load({
     function pinAutoColors(extra = []) {
       const ids = knownIds(extra);
       const used = new Set();
-      const pending = [];
+      const unassigned = [];
+      let changed = false;
+
+      // Explicit choices and shipped defaults reserve their colors first.
       for (const id of ids) {
         const explicit = overrides[id] ?? contributionOf(id)?.color;
         if (explicit !== undefined) {
           used.add(explicit);
         } else if (isBuiltin(id)) {
-          used.add(auto[id] ?? DEFAULT_COLORS[id]);
-        } else if (auto[id] !== undefined) {
-          used.add(auto[id]);
-        } else {
-          pending.push(id);
+          used.add(DEFAULT_COLORS[id]);
         }
       }
-      if (pending.length === 0) return false;
-      for (const id of pending.sort()) {
+
+      // Keep valid pins from earlier visits. A pin that now collides with a
+      // shipped or explicit color is rotated to the next free swatch.
+      for (const id of ids) {
+        if (overrides[id] !== undefined || contributionOf(id)?.color !== undefined || isBuiltin(id)) {
+          continue;
+        }
+        const pinned = auto[id];
+        if (typeof pinned === 'string' && !used.has(pinned)) used.add(pinned);
+        else unassigned.push(id);
+      }
+
+      for (const id of unassigned.sort()) {
         const color = pickAutoColor(id, used);
-        auto[id] = color;
+        if (auto[id] !== color) {
+          auto[id] = color;
+          changed = true;
+        }
         used.add(color);
       }
-      persist();
-      return true;
+      if (changed) persist();
+      return changed;
     }
 
     // ------------------------------------------------------------- display --
@@ -791,16 +826,17 @@ window.__ModuleLoader__.load({
     const DICTIONARIES = {
       en: {
         'mode.standard': 'Standard',
+        'mode.chat': 'Chat',
         'mode.ptc': 'PTC',
         'mode.minimal': 'Minimal',
-        'mode.cordis': 'Create',
+        'mode.cordis': 'Creator',
         'mode.custom': 'Custom',
         'badge.aria': 'Session mode: {mode}',
         'badge.customAria': 'Session mode: {id}',
         'page.nav': 'Mode dots',
         'page.title': 'Session mode dots',
         'page.intro':
-          'Each Session keeps the mode it started with. A colored dot marks that mode in the left sidebar; new modes get a color automatically, and you can change any color here.',
+          'A Session keeps the mode chosen for its first turn. A colored dot marks that mode in the left sidebar; new modes get a color automatically, and you can change any color here.',
         'page.groups.dots': 'Visibility',
         'page.dots.title': 'Show mode dots',
         'page.dots.description':
@@ -819,6 +855,7 @@ window.__ModuleLoader__.load({
       },
       zh: {
         'mode.standard': '标准',
+        'mode.chat': '聊天',
         'mode.ptc': 'PTC',
         'mode.minimal': '极简',
         'mode.cordis': '创造',
@@ -828,7 +865,7 @@ window.__ModuleLoader__.load({
         'page.nav': '模式圆点',
         'page.title': '会话模式圆点',
         'page.intro':
-          '每个会话开启后模式固定、不能切换。左侧栏用彩色圆点标记模式；新模式会自动分配颜色，也可以在这里修改。',
+          '会话从第一轮起固定沿用所选模式。左侧栏用彩色圆点标记模式；新模式会自动分配颜色，也可以在这里修改。',
         'page.groups.dots': '显示',
         'page.dots.title': '显示模式圆点',
         'page.dots.description': '在会话行的模式标签前显示圆点，圆点颜色对应会话模式。',

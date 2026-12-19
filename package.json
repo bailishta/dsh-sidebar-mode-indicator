@@ -1,9 +1,12 @@
 {
   "name": "dsh-session-mode-indicator",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Shows each Session's own agent-preset mode beside the session row in the left sidebar.",
   "type": "module",
   "main": "index.js",
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

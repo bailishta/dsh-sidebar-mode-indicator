@@ -8,17 +8,18 @@ Left-sidebar indicator for the mode (agent preset) each Session runs under.
 
 ![Sidebar mode pills](https://raw.githubusercontent.com/bailishta/dsh-sidebar-mode-indicator/main/docs/mode-badge-preview.png)
 
-Each Session keeps the mode it started with, and that mode cannot change once
-the Session opens. The plugin adds one piece of row metadata to the sidebar:
-a small pill with a colored dot and the mode's name. The dot color identifies
-the mode.
+Choose an agent preset for a new task and DSH records it with the Session's
+first turn; later turns keep that mode. The plugin adds one piece of row
+metadata to the sidebar: a small pill with a colored dot and the mode's name.
+The dot color identifies the mode.
 
 ![Mode dots settings page](https://raw.githubusercontent.com/bailishta/dsh-sidebar-mode-indicator/main/docs/settings-preview.png)
 
 ## Installation
 
-Requires DeepSeek Harness `0.2.2-rc.1` or newer. The plugin installs into one
-profile, so every session opened from that profile loads it.
+Requires DeepSeek Harness `0.3.0-rc.4` on the 0.3 line (`engines.dsh`:
+`^0.3.0-rc.4`). The plugin installs into one profile, so every session opened
+from that profile loads it. It is tested against the `0.3.0-rc.4` runtime.
 
 ```sh
 dsh plugin --profile web add dsh-session-mode-indicator              # install
@@ -26,9 +27,10 @@ dsh plugin --profile web update dsh-session-mode-indicator@latest    # update
 dsh plugin --profile web remove dsh-session-mode-indicator           # uninstall
 ```
 
-The CLI needs Node.js 24.9+ and `pnpm` on `PATH`; the desktop app ships its own
-`dsh` command (add its `resources\runtime\cli\bin` folder to `PATH`). `web` above
-is only a profile name — use the one you launch, then start the UI with `dsh web`.
+The CLI needs Node.js 24.22.3+ on the 24.x line (or 26.13.1+) and `pnpm` on
+`PATH`; the desktop app ships its own `dsh` command (add its
+`resources\runtime\cli\bin` folder to `PATH`). `web` above is only a profile
+name — use the one you launch, then start the UI with `dsh web`.
 
 In the desktop app you can also install it from the **Add plugin** wizard by
 searching for `dsh-session-mode-indicator`, or ask the agent to call
@@ -41,8 +43,8 @@ built-in modes.
 
 ## Modes are discovered, not hard-coded
 
-- The four shipped presets — standard, PTC, create (cordis), minimal — carry
-  localized names and default colors.
+- The five shipped presets — standard, Chat, PTC, Minimal, Creator (`cordis`) —
+  carry localized names and default colors.
 - Every other preset is a custom mode. A custom mode is listed and colored
   only while it is still a declaration in the current profile or is used by a
   live Session that is neither archived nor blank; retired presets and
@@ -71,7 +73,10 @@ Settings → **Mode dots** (right after Agent presets) contains:
 
 The preference lives in this Web client's `localStorage`
 (`dsh.session-mode-indicator.settings.v1`, shape version 2; the pre-v2
-`colors` shape is migrated on read).
+`colors` shape is migrated on read). Preferences written by 0.1.x are also
+normalized on read: an automatic color that release pinned for a preset that
+is now shipped (for example `chat`) is removed so the built-in color applies,
+while a manual override for the same mode is kept.
 
 ## Interface for future modes
 
