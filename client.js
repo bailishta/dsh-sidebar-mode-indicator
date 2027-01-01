@@ -925,7 +925,7 @@ window.__ModuleLoader__.load({
           try {
             if (typeof ctx.get === 'function') {
               remote = ctx.get('remote');
-              namespace = ctx.get('remote.agentPresets');
+              namespace = ctx.get('remote:agentPresets');
             }
           } catch {
             remote = undefined;

@@ -17,9 +17,9 @@ The dot color identifies the mode.
 
 ## Installation
 
-Requires DeepSeek Harness `0.3.0-rc.4` on the 0.3 line (`engines.dsh`:
-`^0.3.0-rc.4`). The plugin installs into one profile, so every session opened
-from that profile loads it. It is tested against the `0.3.0-rc.4` runtime.
+Requires DeepSeek Harness `0.4.0-rc.2` on the 0.4 line (`engines.dsh`:
+`^0.4.0-rc.2`). The plugin installs into one profile, so every session opened
+from that profile loads it. It is tested against the `0.4.0-rc.2` runtime.
 
 ```sh
 dsh plugin --profile web add dsh-session-mode-indicator              # install

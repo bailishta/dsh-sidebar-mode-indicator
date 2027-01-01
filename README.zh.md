@@ -14,9 +14,9 @@
 
 ## 安装方法
 
-需要 DeepSeek Harness `0.3.0-rc.4`（`engines.dsh` 为 `^0.3.0-rc.4`，即 0.3 系列中从
-rc.4 起的版本）。插件装进某个 profile，从该 profile 打开的会话都会加载它。已在
-`0.3.0-rc.4` 运行时上验证。
+需要 DeepSeek Harness `0.4.0-rc.2`（`engines.dsh` 为 `^0.4.0-rc.2`，即 0.4 系列中从
+rc.2 起的版本）。插件装进某个 profile，从该 profile 打开的会话都会加载它。已在
+`0.4.0-rc.2` 运行时上验证。
 
 ```sh
 dsh plugin --profile web add dsh-session-mode-indicator              # 安装
